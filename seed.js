@@ -10,7 +10,7 @@ export const SEED = [
   ["butterfly-kh","Butterfly Hantel","Brust",14,7,8,2,"h","Dumbbell_Flyes",0],
 
   ["curls-kh","Bizeps Curls Hanteln","Bizeps",14,7,8,2,"h","Dumbbell_Bicep_Curl",1],
-  ["curls-bank","Bizeps auf Bank","Bizeps",16,6,8,2,"h","Incline_Dumbbell_Curl",1],
+  ["curls-bank","Schrägbank Curls (Bizeps auf Bank)","Bizeps",16,6,8,2,"h","Incline_Dumbbell_Curl",1],
   ["bizeps-kraftraum","Bizeps Maschine Kraftraum","Bizeps",27.5,7,8,2.5,"m","Machine_Preacher_Curls",0],
   ["bizeps-maschine","Bizeps Maschine","Bizeps",70,7,8,5,"m","Machine_Bicep_Curl",0],
   ["bizeps-kabel","Bizeps Kabelzug klein","Bizeps",80,8,10,5,"m","Standing_Biceps_Cable_Curl",1],
@@ -44,7 +44,7 @@ export const SEED = [
   ["beinpresse","Beinpresse","Beine",160,8,9,10,"m","Leg_Press",1]
 ];
 export const DAYS = {
-  A: {name:"Brust, Bizeps, Schultern", groups:["Brust","Bizeps","Schultern"]},
-  B: {name:"Rücken, Trizeps, Beine", groups:["Rücken","Trizeps","Beine"]}
+  A: {no:1, name:"Brust, Bizeps, Schultern", groups:["Brust","Bizeps","Schultern"]},
+  B: {no:2, name:"Rücken, Trizeps, Beine", groups:["Rücken","Trizeps","Beine"]}
 };
 export const SEED_DATE = "2026-12-08";

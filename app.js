@@ -26,13 +26,18 @@ function migrate(d) {
   delete d.german; d.media = 2;
   return d;
 }
-S = migrate(S);
+function rename(d) {
+  const e = d.exercises["curls-bank"];
+  if (e?.name === "Bizeps auf Bank") e.name = "Schrägbank Curls (Bizeps auf Bank)";
+  return d;
+}
+S = rename(migrate(S));
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
   catch { alert("Speichern fehlgeschlagen. Bitte sofort ein Backup exportieren."); }
 }
 
-let DB = [], view = { tab:"train" }, day = S.session?.day || (S.history.at(-1)?.date === today() ? S.history.at(-1).day : suggestDay()), busy = false, openEx = null, again = false, pwState = "";
+let DB = [], view = { tab:"train" }, day = S.session?.day || (S.history.at(-1)?.date === today() ? S.history.at(-1).day : suggestDay()), busy = false, openEx = null, again = false, pwState = "", sorting = false;
 fetch("exercises.json").then(r => r.json()).then(d => { DB = d; render(); }).catch(() => {});
 const video = id => DB.find(e => e.id === id);
 function suggestDay() { return S.history.at(-1)?.day === "A" ? "B" : "A"; }
@@ -63,11 +68,11 @@ function dayTabs() {
   return `<div class="tabs">${Object.keys(DAYS).map(k => {
     const h = lastDay(k), done = h?.date === today();
     return `<button class="daytab ${k===day?"on":""}" data-act="day" data-id="${k}">
-      <b>Tag ${k} ${done ? "✓" : ""}</b><small>${h ? (done ? "heute erledigt" : "zuletzt " + dateDe(h.date)) : "noch nicht trainiert"}</small></button>`;
+      <b>Split ${DAYS[k].no} ${done ? "✓" : ""}</b><small>${h ? (done ? "heute erledigt" : "zuletzt " + dateDe(h.date)) : "noch nicht trainiert"}</small></button>`;
   }).join("")}</div>`;
 }
 function doneView(h) {
-  return `${dayTabs()}<section class="card hero"><div class="bigcheck">✓</div><h1>Tag ${day} erledigt</h1><p class="muted">${dateDe(h.date)}</p></section>
+  return `${dayTabs()}<section class="card hero"><div class="bigcheck">✓</div><h1>Split ${DAYS[day].no} erledigt</h1><p class="muted">${dateDe(h.date)}</p></section>
     <section class="card">${h.items.map(i => `<div class="line"><span class="tick on">✓</span><div><b>${esc(i.name)}</b>
       <p class="muted">${i.sets.map(s => `${num(s.w)} kg × ${s.r}`).join(" · ")}</p>
       ${i.up ? `<p class="good">Nächstes Mal: ${num(i.weight)} kg</p>` : ""}</div></div>`).join("")}</section>
@@ -102,7 +107,11 @@ function trainView() {
     <div class="row"><h1>${DAYS[day].name}</h1></div>
     <div class="progress"><i style="width:${ids.length ? complete / ids.length * 100 : 0}%"></i></div>
     <p class="muted">${complete} von ${ids.length} Übungen fertig</p>
-    ${groups.map(g => { const list = ids.filter(id => S.exercises[id].group === g); return list.length ? `<h2>${g}</h2>${list.map(exCard).join("")}` : ""; }).join("")}
+    <button data-act="sort">${sorting ? "✓ Reihenfolge fertig" : "↕ Reihenfolge ändern"}</button>
+    ${sorting ? ids.map((id,i) => `<section class="card line"><b class="muted">${i+1}</b>${thumb(S.exercises[id])}<span class="grow">${esc(S.exercises[id].name)}<small>${S.exercises[id].group}</small></span>
+        <button class="move" data-act="up" data-id="${esc(id)}" aria-label="${esc(S.exercises[id].name)} nach oben">↑</button>
+        <button class="move" data-act="down" data-id="${esc(id)}" aria-label="${esc(S.exercises[id].name)} nach unten">↓</button></section>`).join("")
+      : ids.map((id,i) => (S.exercises[id].group !== S.exercises[ids[i-1]]?.group ? `<h2>${S.exercises[id].group}</h2>` : "") + exCard(id)).join("")}
     <select id="add"><option value="">+ Übung aus deinem Bestand …</option>
     ${groups.map(g => `<optgroup label="${g}">${rest.filter(e=>e.group===g).map(e => `<option value="${esc(e.id)}">${esc(e.name)} (${num(e.weight)} kg)</option>`).join("")}</optgroup>`).join("")}</select>
     <button class="primary" data-act="finish">Training abschließen</button>`;
@@ -112,7 +121,7 @@ function trainView() {
 function valuesView() {
   const groups = Object.values(DAYS).flatMap(d => d.groups);
   return `<h1>Meine Werte</h1>
-    <section class="card"><h3>Letzte Trainings</h3>${S.history.length ? [...S.history].reverse().slice(0,6).map(h => `<div class="line"><span class="tick on">✓</span><span class="grow">Tag ${h.day} · ${DAYS[h.day].name}</span><span class="muted">${dateDe(h.date)}</span></div>`).join("") : `<p class="muted">Noch keins abgeschlossen.</p>`}</section>
+    <section class="card"><h3>Letzte Trainings</h3>${S.history.length ? [...S.history].reverse().slice(0,6).map(h => `<div class="line"><span class="tick on">✓</span><span class="grow">Split ${DAYS[h.day].no} · ${DAYS[h.day].name}</span><span class="muted">${dateDe(h.date)}</span></div>`).join("") : `<p class="muted">Noch keins abgeschlossen.</p>`}</section>
     ${groups.map(g => `<h2>${g}</h2><section class="card">${Object.values(S.exercises).filter(e => e.group === g).map(e => { const d = standDate(e.id); return `<button class="value" data-act="open" data-id="${esc(e.id)}">
       <span class="grow">${esc(e.name)}<small>${d ? dateDe(d) : "neu"}${S.plan.A.includes(e.id) || S.plan.B.includes(e.id) ? " · im Plan" : ""}</small></span>
       <span class="num"><b>${num(e.weight)} kg</b><small>${reps(e)}${due(e,S.rule) ? " ↑" : ""}</small></span></button>`; }).join("")}</section>`).join("")}`;
@@ -190,7 +199,7 @@ function coachView() {
     ${S.chat.map((m,i) => {
       const p = m.role === "assistant" && proposal(m.content);
       return `<div class="card pre ${m.role}">${esc(m.content.replace(/```plan[\s\S]*?(```|$)/, "").trim())}${p ? `
-        <h3>Vorgeschlagener Plan</h3>${["A","B"].map(k => `<p>Tag ${k}: ${p[k].map(id => esc(S.exercises[id].name)).join(", ")}</p>`).join("")}
+        <h3>Vorgeschlagener Plan</h3>${["A","B"].map(k => `<p>Split ${DAYS[k].no}: ${p[k].map(id => esc(S.exercises[id].name)).join(", ")}</p>`).join("")}
         <button data-act="apply" data-id="${i}">Plan übernehmen</button>` : ""}</div>`;
     }).join("")}
     <div class="chips"><button data-act="ask" data-id="Analysiere meinen aktuellen Plan und optimiere ihn für Muskelaufbau.">Plan optimieren</button>
@@ -275,7 +284,7 @@ const parse = v => { const n = Number(String(v).replace(",", ".")); return Numbe
 function editSet(row, change) {
   const id = row.dataset.id, i = +row.dataset.i;
   if (S.session && S.session.day !== day) {
-    if (Object.values(S.session.sets).flat().some(s => s.done) && !confirm(`Offenes Training von Tag ${S.session.day} verwerfen?`)) return;
+    if (Object.values(S.session.sets).flat().some(s => s.done) && !confirm(`Offenes Training von Split ${DAYS[S.session.day].no} verwerfen?`)) return;
     S.session = null;
   }
   const ses = ensureSession();
@@ -289,8 +298,13 @@ document.addEventListener("click", ev => {
   if (act === "tab") { view = { tab:id }; render(); scrollTo(0,0); }
   else if (act === "toggle") { openEx = openEx === id ? null : id; render(); }
   else if (act === "again") { again = true; render(); }
+  else if (act === "sort") { sorting = !sorting; openEx = null; render(); }
+  else if (act === "up" || act === "down") {
+    const list = S.plan[day], i = list.indexOf(id), j = i + (act === "up" ? -1 : 1);
+    if (j >= 0 && j < list.length) { [list[i], list[j]] = [list[j], list[i]]; save(); render(); }
+  }
   else if (act === "body") { body = id; query = ""; render(); }
-  else if (act === "day") { day = id; again = false; openEx = null; render(); }
+  else if (act === "day") { day = id; again = false; openEx = null; sorting = false; render(); }
   else if (act === "plus") editSet(row, s => s.r++);
   else if (act === "minus") editSet(row, s => s.r = Math.max(0, s.r - 1));
   else if (act === "done") editSet(row, s => s.done = !s.done);
@@ -348,7 +362,7 @@ document.addEventListener("change", async ev => {
       const d = JSON.parse(await t.files[0].text());
       if (d.v !== 1 || !d.exercises || !d.plan?.A || !d.plan?.B || !Array.isArray(d.history)) throw 0;
       if (!confirm("Aktuelle Daten durch das Backup ersetzen?")) return;
-      S = { ...fresh(), ...migrate({ ...d, media:d.media }), password:S.password }; save(); render();
+      S = { ...fresh(), ...rename(migrate({ ...d, media:d.media })), password:S.password }; save(); render();
     } catch { alert("Das ist keine gültige Backup-Datei."); }
   }
 });
