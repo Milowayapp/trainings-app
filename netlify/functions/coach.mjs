@@ -13,14 +13,17 @@ const reply = (status, msg) => new Response(msg, { status });
 
 export default async req => {
   if (req.method !== "POST") return reply(405, "Nur POST");
-  const { ANTHROPIC_API_KEY: key, APP_PASSWORD: pw, CLAUDE_MODEL: model = "claude-sonnet-5-5" } = process.env;
-  if (!key || !pw) return reply(500, "ANTHROPIC_API_KEY oder APP_PASSWORD fehlt");
-  if (req.headers.get("x-app-password") !== encodeURIComponent(pw)) return reply(401, "Passwort falsch");
+  const { CLAUDE_MODEL: model = "claude-sonnet-5-5" } = process.env;
+  const key = process.env.ANTHROPIC_API_KEY?.trim(), pw = process.env.APP_PASSWORD?.trim();
+  const missing = [!key && "ANTHROPIC_API_KEY", !pw && "APP_PASSWORD"].filter(Boolean);
+  if (missing.length) return reply(500, `In Netlify fehlt: ${missing.join(" und ")}. Nach dem Eintragen neu deployen.`);
+  if (req.headers.get("x-app-password") !== encodeURIComponent(pw)) return reply(401, "Das Passwort stimmt nicht mit APP_PASSWORD in Netlify überein.");
 
   const raw = await req.text();
   if (raw.length > 100_000) return reply(413, "Zu groß");
   let body;
   try { body = JSON.parse(raw); } catch { return reply(400, "Ungültig"); }
+  if (body.test) body.messages = [{ role:"user", content:"Antworte nur mit OK." }];
   let messages = (body.messages || []).filter(m => ["user","assistant"].includes(m.role) && typeof m.content === "string");
   while (messages.length && messages[0].role !== "user") messages = messages.slice(1);
   if (!messages.length) return reply(400, "Keine Nachricht");
@@ -31,7 +34,14 @@ export default async req => {
     body: JSON.stringify({ model, max_tokens: 4000, stream: true,
       system: `${SYSTEM}\n\nDaten des Nutzers:\n${JSON.stringify(body.context || {})}`, messages })
   });
-  if (!api.ok) { console.error(api.status, await api.text()); return reply(502, "Claude-API-Fehler"); }
+  if (!api.ok) {
+    const detail = await api.text();
+    console.error(api.status, detail);
+    let msg = "";
+    try { msg = JSON.parse(detail).error.message; } catch {}
+    return reply(502, `Claude-API meldet ${api.status}: ${msg || "unbekannter Fehler"}`);
+  }
+  if (body.test) { await api.body?.cancel(); return reply(200, "OK"); }
 
   // Aus dem Ereignisstrom nur den Antworttext weiterreichen
   let buffer = "";

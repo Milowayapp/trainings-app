@@ -14,7 +14,6 @@ Tipp: In der Claude Console ein monatliches Ausgabenlimit setzen.
 ## Daten
 Liegen nur im Browser auf dem Handy. Regelmäßig unter "Mehr" ein Backup exportieren.
 
-## Videos
-Übungsdaten aus https://github.com/buzops9/exercisedb (MIT, siehe LICENSE-exercisedb.txt).
-Die Videos werden vom Server des Projekts geladen und brauchen Internet. Für die Videodateien ist
-keine eigene Lizenz ausgewiesen, daher nur privat nutzen.
+## Bilder
+Aus https://github.com/yuhonas/free-exercise-db (gemeinfrei, Unlicense). Zwei Fotos je Übung, die abwechselnd
+eingeblendet werden. Sie liegen in `img/` und funktionieren offline. Deutsche Texte in `exercises.json`.
